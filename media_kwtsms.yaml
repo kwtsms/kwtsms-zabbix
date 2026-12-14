@@ -153,7 +153,8 @@ zabbix_export:
                     response = request.post(KwtSms.url, body);
                 }
                 catch (error) {
-                    if (/resolve|connect/i.test(String(error))) {
+                    // curl texts of the name lookup and connect phase only; a reset or timeout later is unknown
+                    if (/Could(n't| not) resolve|Failed to connect|Connection refused|Connection timed out/i.test(String(error))) {
                         throw 'Cannot reach www.kwtsms.com (' + error + '). Check the Zabbix server can reach www.kwtsms.com (proxy, firewall).';
                     }
                     return {unknown: 'no answer from kwtSMS (' + error + ')'};

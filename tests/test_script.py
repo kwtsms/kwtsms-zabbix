@@ -119,6 +119,16 @@ class ScriptTest(unittest.TestCase):
         self.assertIn("Outcome unknown", result)
         self.assertTrue(any("Outcome unknown" in m for m in run.logs))
 
+    def test_connection_reset_after_send_is_not_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Recv failure: Connection reset by peer"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+
+    def test_connect_refused_is_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Failed to connect to www.kwtsms.com port 443: Connection refused"))
+        with self.assertRaises(dukpy.JSRuntimeError):
+            run()
+
     def test_connect_failure_is_retried(self):
         # nothing left the server: a throw lets Zabbix try again
         run = Run(answer=(-1, "cannot get URL: Couldn't resolve host name"))
