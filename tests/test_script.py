@@ -20,6 +20,7 @@ HttpRequest.prototype.addHeader = function (h) { this.headers.push(h); };
 HttpRequest.prototype.setProxy = function (p) { this.proxy = p; };
 HttpRequest.prototype.post = function (url, body) {
     var r = call_python('post', url, body, this.headers, this.proxy || '');
+    if (r[0] === -1) { throw r[1]; }
     this.status = r[0];
     return r[1];
 };
@@ -104,11 +105,32 @@ class ScriptTest(unittest.TestCase):
         self.assertIn("kwtSMS ERR003", str(cm.exception))
         self.assertIn("not your mobile number", str(cm.exception))
 
-    def test_non_json_answer(self):
+    def test_non_json_5xx_is_not_retried(self):
+        # the request reached kwtSMS, the SMS may be sent: no throw, so Zabbix does not send it again
         run = Run(answer=(502, "<html>Bad gateway</html>"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+        self.assertIn("HTTP 502", result)
+        self.assertEqual(len(run.calls), 1)
+
+    def test_timeout_is_not_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Timeout was reached"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+        self.assertTrue(any("Outcome unknown" in m for m in run.logs))
+
+    def test_connect_failure_is_retried(self):
+        # nothing left the server: a throw lets Zabbix try again
+        run = Run(answer=(-1, "cannot get URL: Couldn't resolve host name"))
         with self.assertRaises(dukpy.JSRuntimeError) as cm:
             run()
-        self.assertIn("HTTP 502", str(cm.exception))
+        self.assertIn("Cannot reach www.kwtsms.com", str(cm.exception))
+
+    def test_non_json_4xx_refusal_is_retried(self):
+        run = Run(answer=(403, "<html>Forbidden</html>"))
+        with self.assertRaises(dukpy.JSRuntimeError) as cm:
+            run()
+        self.assertIn("HTTP 403", str(cm.exception))
 
     def test_placeholder_credentials_refused_before_any_request(self):
         run = Run()

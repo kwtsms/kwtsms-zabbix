@@ -88,6 +88,7 @@ Failed alerts are listed in **Reports > Action log** with the reason.
 | `ERR026` | Sending to that country is not active on the account. Contact kwtSMS support. |
 | `No valid phone number` | Use the full international number, digits only or with `+`. |
 | `no JSON answer` | The Zabbix server cannot reach www.kwtsms.com: check the proxy and firewall. |
+| `Outcome unknown` | kwtSMS did not answer after the request was sent. The SMS may have been sent, so Zabbix does not send it again. Check the Queue and balance in your kwtSMS account. |
 
 For more detail, set the media type log level to debug and read the Zabbix server log (lines start with
 `[ kwtSMS Webhook ]`).
