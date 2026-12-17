@@ -58,6 +58,9 @@ All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integr
 
 To keep the password out of the media type screen, create a global macro of type **Secret text** (for example
 `{$KWTSMS.PASSWORD}`) under **Administration > Macros** and use the macro as the `password` value.
+The **Test** button does not fill in macros, so with the macro kwtSMS answers `ERR003` (wrong login). For the test,
+type the real password in the `password` field of the Test dialog (it is used for that test only), or test with a
+real trigger action. Alerts from actions read the macro normally.
 
 ## Keep alert storms under control
 
@@ -88,9 +91,11 @@ Failed alerts are listed in **Reports > Action log** with the reason.
 | `ERR026` | Sending to that country is not active on the account. Contact kwtSMS support. |
 | `No valid phone number` | Use the full international number, digits only or with `+`. |
 | `no JSON answer` | The Zabbix server cannot reach www.kwtsms.com: check the proxy and firewall. |
+| `Outcome unknown` | kwtSMS did not answer after the request was sent. The SMS may have been sent, so Zabbix does not send it again. Check the Queue and balance in your kwtSMS account. |
 
 For more detail, set the media type log level to debug and read the Zabbix server log (lines start with
-`[ kwtSMS Webhook ]`).
+`[ kwtSMS Webhook ]`). The message ID (`msg-id`) and the credits charged appear only there, at debug level;
+the action log shows Sent or the error.
 
 ## Development
 

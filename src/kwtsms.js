@@ -122,14 +122,29 @@ var KwtSms = {
 
         Zabbix.log(4, '[ kwtSMS Webhook ] Sending to ' + numbers.length + ' number(s), test=' +
             (params.test_mode === '1' ? '1' : '0'));
-        response = request.post(KwtSms.url, body);
+        // A throw makes Zabbix run the media again. Throw only when nothing was sent:
+        // the request never left (name lookup, connect), a 4xx refusal, or an ERRxxx answer.
+        // A timeout or a 5xx after the request left may have sent the SMS: no throw, so no second SMS.
+        try {
+            response = request.post(KwtSms.url, body);
+        }
+        catch (error) {
+            // curl texts of the name lookup and connect phase only; a reset or timeout later is unknown
+            if (/Could(n't| not) resolve|Failed to connect|Connection refused|Connection timed out/i.test(String(error))) {
+                throw 'Cannot reach www.kwtsms.com (' + error + '). Check the Zabbix server can reach www.kwtsms.com (proxy, firewall).';
+            }
+            return {unknown: 'no answer from kwtSMS (' + error + ')'};
+        }
         Zabbix.log(4, '[ kwtSMS Webhook ] HTTP ' + request.getStatus() + ': ' + response);
 
         try {
             data = JSON.parse(response);
         }
         catch (error) {
-            throw 'kwtSMS returned HTTP ' + request.getStatus() + ' with no JSON answer. Check the Zabbix server can reach www.kwtsms.com (proxy, firewall).';
+            if (request.getStatus() >= 400 && request.getStatus() < 500 && request.getStatus() !== 408) {
+                throw 'kwtSMS returned HTTP ' + request.getStatus() + ' with no JSON answer. Check the Zabbix server can reach www.kwtsms.com (proxy, firewall).';
+            }
+            return {unknown: 'kwtSMS returned HTTP ' + request.getStatus() + ' with no JSON answer'};
         }
 
         if (data.result !== 'OK') {
@@ -172,6 +187,12 @@ try {
     }
 
     data = KwtSms.send(params, numbers.valid, message);
+    if (data.unknown) {
+        result = 'Outcome unknown: ' + data.unknown + '. The SMS may have been sent, so Zabbix does not send it again. ' +
+            'Check the Queue and balance in your kwtSMS account.';
+        Zabbix.log(3, '[ kwtSMS Webhook ] ' + result);
+        return result;
+    }
 
     result = 'OK';
     if (params.test_mode === '1') {
