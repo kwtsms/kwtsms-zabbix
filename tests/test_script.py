@@ -115,6 +115,11 @@ class ScriptTest(unittest.TestCase):
         run = Run(answer=(200, '{"result":"OK","msg-id":"x1","numbers":1,"blocked-numbers":["99912345679"],"new-field":1}'))
         self.assertEqual(run(test_mode="0"), "OK (not sent, these numbers do not accept SMS from kwtSMS: 99912345679)")
 
+    def test_unreadable_blocked_list_never_throws_after_the_send(self):
+        for value in ('"965"', '5', '{"length":2}', 'null', '[]', '[null,5]'):
+            run = Run(answer=(200, '{"result":"OK","msg-id":"x1","blocked-numbers":' + value + '}'))
+            self.assertTrue(run(test_mode="0").startswith("OK"), value)
+
     def test_less_than_sign_kept(self):
         run = Run()
         run(message="Free disk < 5% and load > 3 <b>now</b> \u23f0")

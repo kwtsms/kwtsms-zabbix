@@ -203,7 +203,7 @@ try {
     if (numbers.invalid.length > 0) {
         result += ' (skipped invalid: ' + numbers.invalid.join(', ') + ')';
     }
-    if (data['blocked-numbers'] && data['blocked-numbers'].length > 0) {
+    if (Array.isArray(data['blocked-numbers']) && data['blocked-numbers'].length > 0) {
         result += ' (not sent, these numbers do not accept SMS from kwtSMS: ' + data['blocked-numbers'].join(', ') + ')';
     }
     Zabbix.log(4, '[ kwtSMS Webhook ] ' + result + ', msg-id ' + data['msg-id'] + ', balance ' + data['balance-after']);
