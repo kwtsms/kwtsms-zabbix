@@ -89,6 +89,7 @@ Failed alerts are listed in **Reports > Action log** with the reason.
 | `ERR013` | The kwtSMS queue is full. Zabbix tries again (3 attempts, 10 seconds apart). |
 | `ERR024` | The Zabbix server IP is not in your kwtSMS API IP whitelist. |
 | `ERR026` | Sending to that country is not active on the account. Contact kwtSMS support. |
+| `ERR038` | The number does not accept SMS from kwtSMS. Nothing was charged. |
 | `No valid phone number` | Use the full international number, digits only or with `+`. |
 | `no JSON answer` | The Zabbix server cannot reach www.kwtsms.com: check the proxy and firewall. |
 | `Outcome unknown` | kwtSMS did not answer after the request was sent. The SMS may have been sent, so Zabbix does not send it again. Check the Queue and balance in your kwtSMS account. |

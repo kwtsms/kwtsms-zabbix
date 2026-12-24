@@ -2,7 +2,7 @@
 // Plain ES5 so the Zabbix JavaScript engine (Duktape) runs it on Zabbix 7.0 and later.
 
 var KwtSms = {
-    version: '1.0.0',
+    version: '1.1.0',
     url: 'https://www.kwtsms.com/API/send/',
     maxNumbers: 200,
 
@@ -49,6 +49,7 @@ var KwtSms = {
 
     isEmoji: function (cp) {
         return (cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF) ||
+            (cp >= 0x231A && cp <= 0x231B) || (cp >= 0x23E9 && cp <= 0x23FA) || (cp >= 0x25FD && cp <= 0x25FE) || (cp >= 0x2B1B && cp <= 0x2B1C) ||
             (cp >= 0xFE00 && cp <= 0xFE0F) || cp === 0x20E3 || (cp >= 0xE0000 && cp <= 0xE007F);
     },
 
@@ -58,9 +59,9 @@ var KwtSms = {
             cp === 0x00AD || cp === 0xFEFF || cp === 0xFFFC;
     },
 
-    // Same cleaning as the kwtSMS client libraries: HTML, emoji and hidden characters removed, Arabic digits to Latin.
+    // Same cleaning as the kwtSMS client libraries (a "<" before a letter opens a tag, so "CPU < 5" stays): HTML, emoji and hidden characters removed, Arabic digits to Latin.
     cleanMessage: function (text) {
-        var s = KwtSms.latinDigits(String(text).replace(/<[^>]*>/g, '')),
+        var s = KwtSms.latinDigits(String(text).replace(/<(?:\/?[A-Za-z]|[!?])[^>]*>/g, '')),
             out = '', i, c, d, cp;
 
         for (i = 0; i < s.length; i++) {
@@ -98,7 +99,8 @@ var KwtSms = {
         ERR013: 'The kwtSMS sending queue is full. Zabbix will try again.',
         ERR024: 'The IP address of this Zabbix server is not in your kwtSMS API IP whitelist. Add it in your kwtSMS account settings.',
         ERR026: 'Sending to this country is not active on your account. Contact kwtSMS support to activate it.',
-        ERR028: 'Your account blocks repeat messages to the same number within a short time. Zabbix will try again.'
+        ERR028: 'Your account blocks repeat messages to the same number within a short time. Zabbix will try again.',
+        ERR038: 'The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.'
     },
 
     send: function (params, numbers, message) {
@@ -200,6 +202,9 @@ try {
     }
     if (numbers.invalid.length > 0) {
         result += ' (skipped invalid: ' + numbers.invalid.join(', ') + ')';
+    }
+    if (data['blocked-numbers'] && data['blocked-numbers'].length > 0) {
+        result += ' (not sent, these numbers do not accept SMS from kwtSMS: ' + data['blocked-numbers'].join(', ') + ')';
     }
     Zabbix.log(4, '[ kwtSMS Webhook ] ' + result + ', msg-id ' + data['msg-id'] + ', balance ' + data['balance-after']);
     return result;

@@ -57,7 +57,7 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(call["url"], "https://www.kwtsms.com/API/send/")
         self.assertEqual(call["body"]["test"], "1")
         self.assertEqual(call["body"]["sender"], "KWT-SMS")
-        self.assertIn("User-Agent: kwtsms-zabbix/1.0.0", call["headers"])
+        self.assertIn("User-Agent: kwtsms-zabbix/1.1.0", call["headers"])
         self.assertIn("Content-Type: application/json", call["headers"])
 
     def test_live_mode_result(self):
@@ -104,6 +104,21 @@ class ScriptTest(unittest.TestCase):
             run()
         self.assertIn("kwtSMS ERR003", str(cm.exception))
         self.assertIn("not your mobile number", str(cm.exception))
+
+    def test_blocked_number_refused(self):
+        run = Run(answer=(406, '{"result":"ERROR","code":"ERR038","description":"Blocked."}'))
+        with self.assertRaises(dukpy.JSRuntimeError) as cm:
+            run()
+        self.assertIn("kwtSMS ERR038: Blocked. The number does not accept SMS from kwtSMS.", str(cm.exception))
+
+    def test_blocked_numbers_named_in_the_result(self):
+        run = Run(answer=(200, '{"result":"OK","msg-id":"x1","numbers":1,"blocked-numbers":["99912345679"],"new-field":1}'))
+        self.assertEqual(run(test_mode="0"), "OK (not sent, these numbers do not accept SMS from kwtSMS: 99912345679)")
+
+    def test_less_than_sign_kept(self):
+        run = Run()
+        run(message="Free disk < 5% and load > 3 <b>now</b> \u23f0")
+        self.assertEqual(run.calls[0]["body"]["message"], "Free disk < 5% and load > 3 now")
 
     def test_non_json_5xx_is_not_retried(self):
         # the request reached kwtSMS, the SMS may be sent: no throw, so Zabbix does not send it again
