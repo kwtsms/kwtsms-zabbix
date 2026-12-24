@@ -32,6 +32,9 @@ All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integr
 1. Download [`media_kwtsms.yaml`](media_kwtsms.yaml).
 2. In Zabbix, go to **Alerts > Media types** and click **Import**. Choose the file and import it.
 
+**Update:** import the new file the same way. The import sets the username, password and Sender ID back to the defaults
+and turns the media type off, so write them down first, then enter them again and tick **Enabled**.
+
 ## Setup in 5 minutes
 
 1. Open the **kwtSMS** media type. Set `username` and `password` to the API username and password of your kwtSMS

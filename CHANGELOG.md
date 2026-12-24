@@ -13,6 +13,10 @@ All notable changes to this project are documented in this file.
 - When kwtSMS does not answer after the request was sent, the action log shows `Outcome unknown` and Zabbix does not send the alert again.
 - Alert texts such as `CPU < 5` stay complete.
 
+### Update
+
+- Write down your username, password and Sender ID first. The import of the new file sets them back to the defaults and turns the media type off. Enter them again and enable the media type.
+
 ### Fixed
 
 - Bug fixes.
