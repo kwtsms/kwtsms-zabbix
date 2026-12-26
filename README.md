@@ -32,6 +32,9 @@ All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integr
 1. Download [`media_kwtsms.yaml`](media_kwtsms.yaml).
 2. In Zabbix, go to **Alerts > Media types** and click **Import**. Choose the file and import it.
 
+**Update:** import the new file the same way. The import sets the username, password and Sender ID back to the defaults
+and turns the media type off, so write them down first, then enter them again and tick **Enabled**.
+
 ## Setup in 5 minutes
 
 1. Open the **kwtSMS** media type. Set `username` and `password` to the API username and password of your kwtSMS
@@ -58,6 +61,9 @@ All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integr
 
 To keep the password out of the media type screen, create a global macro of type **Secret text** (for example
 `{$KWTSMS.PASSWORD}`) under **Administration > Macros** and use the macro as the `password` value.
+The **Test** button does not fill in macros, so with the macro kwtSMS answers `ERR003` (wrong login). For the test,
+type the real password in the `password` field of the Test dialog (it is used for that test only), or test with a
+real trigger action. Alerts from actions read the macro normally.
 
 ## Keep alert storms under control
 
@@ -86,11 +92,14 @@ Failed alerts are listed in **Reports > Action log** with the reason.
 | `ERR013` | The kwtSMS queue is full. Zabbix tries again (3 attempts, 10 seconds apart). |
 | `ERR024` | The Zabbix server IP is not in your kwtSMS API IP whitelist. |
 | `ERR026` | Sending to that country is not active on the account. Contact kwtSMS support. |
+| `ERR038` | The number does not accept SMS from kwtSMS. Nothing was charged. |
 | `No valid phone number` | Use the full international number, digits only or with `+`. |
 | `no JSON answer` | The Zabbix server cannot reach www.kwtsms.com: check the proxy and firewall. |
+| `Outcome unknown` | kwtSMS did not answer after the request was sent. The SMS may have been sent, so Zabbix does not send it again. Check the Queue and balance in your kwtSMS account. |
 
 For more detail, set the media type log level to debug and read the Zabbix server log (lines start with
-`[ kwtSMS Webhook ]`).
+`[ kwtSMS Webhook ]`). The message ID (`msg-id`) and the credits charged appear only there, at debug level;
+the action log shows Sent or the error.
 
 ## Development
 

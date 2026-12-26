@@ -20,6 +20,7 @@ HttpRequest.prototype.addHeader = function (h) { this.headers.push(h); };
 HttpRequest.prototype.setProxy = function (p) { this.proxy = p; };
 HttpRequest.prototype.post = function (url, body) {
     var r = call_python('post', url, body, this.headers, this.proxy || '');
+    if (r[0] === -1) { throw r[1]; }
     this.status = r[0];
     return r[1];
 };
@@ -56,7 +57,7 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(call["url"], "https://www.kwtsms.com/API/send/")
         self.assertEqual(call["body"]["test"], "1")
         self.assertEqual(call["body"]["sender"], "KWT-SMS")
-        self.assertIn("User-Agent: kwtsms-zabbix/1.0.0", call["headers"])
+        self.assertIn("User-Agent: kwtsms-zabbix/1.1.0", call["headers"])
         self.assertIn("Content-Type: application/json", call["headers"])
 
     def test_live_mode_result(self):
@@ -104,11 +105,62 @@ class ScriptTest(unittest.TestCase):
         self.assertIn("kwtSMS ERR003", str(cm.exception))
         self.assertIn("not your mobile number", str(cm.exception))
 
-    def test_non_json_answer(self):
-        run = Run(answer=(502, "<html>Bad gateway</html>"))
+    def test_blocked_number_refused(self):
+        run = Run(answer=(406, '{"result":"ERROR","code":"ERR038","description":"Blocked."}'))
         with self.assertRaises(dukpy.JSRuntimeError) as cm:
             run()
-        self.assertIn("HTTP 502", str(cm.exception))
+        self.assertIn("kwtSMS ERR038: Blocked. The number does not accept SMS from kwtSMS.", str(cm.exception))
+
+    def test_blocked_numbers_named_in_the_result(self):
+        run = Run(answer=(200, '{"result":"OK","msg-id":"x1","numbers":1,"blocked-numbers":["99912345679"],"new-field":1}'))
+        self.assertEqual(run(test_mode="0"), "OK (not sent, these numbers do not accept SMS from kwtSMS: 99912345679)")
+
+    def test_unreadable_blocked_list_never_throws_after_the_send(self):
+        for value in ('"965"', '5', '{"length":2}', 'null', '[]', '[null,5]'):
+            run = Run(answer=(200, '{"result":"OK","msg-id":"x1","blocked-numbers":' + value + '}'))
+            self.assertTrue(run(test_mode="0").startswith("OK"), value)
+
+    def test_less_than_sign_kept(self):
+        run = Run()
+        run(message="Free disk < 5% and load > 3 <b>now</b> \u23f0")
+        self.assertEqual(run.calls[0]["body"]["message"], "Free disk < 5% and load > 3 now")
+
+    def test_non_json_5xx_is_not_retried(self):
+        # the request reached kwtSMS, the SMS may be sent: no throw, so Zabbix does not send it again
+        run = Run(answer=(502, "<html>Bad gateway</html>"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+        self.assertIn("HTTP 502", result)
+        self.assertEqual(len(run.calls), 1)
+
+    def test_timeout_is_not_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Timeout was reached"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+        self.assertTrue(any("Outcome unknown" in m for m in run.logs))
+
+    def test_connection_reset_after_send_is_not_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Recv failure: Connection reset by peer"))
+        result = run()
+        self.assertIn("Outcome unknown", result)
+
+    def test_connect_refused_is_retried(self):
+        run = Run(answer=(-1, "cannot get URL: Failed to connect to www.kwtsms.com port 443: Connection refused"))
+        with self.assertRaises(dukpy.JSRuntimeError):
+            run()
+
+    def test_connect_failure_is_retried(self):
+        # nothing left the server: a throw lets Zabbix try again
+        run = Run(answer=(-1, "cannot get URL: Couldn't resolve host name"))
+        with self.assertRaises(dukpy.JSRuntimeError) as cm:
+            run()
+        self.assertIn("Cannot reach www.kwtsms.com", str(cm.exception))
+
+    def test_non_json_4xx_refusal_is_retried(self):
+        run = Run(answer=(403, "<html>Forbidden</html>"))
+        with self.assertRaises(dukpy.JSRuntimeError) as cm:
+            run()
+        self.assertIn("HTTP 403", str(cm.exception))
 
     def test_placeholder_credentials_refused_before_any_request(self):
         run = Run()
